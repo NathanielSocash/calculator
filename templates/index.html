@@ -18,6 +18,9 @@
       --mode-bg:#16213e; --mode-fg:#a0aec0; --mode-border:#2d3748;
       --mode-active-bg:#e94560; --mode-active-fg:#fff;
       --shadow:rgba(0,0,0,0.45);
+      --hist-bg:#1e2a3a; --hist-border:#2d3748; --hist-header:#a0aec0;
+      --hist-item-bg:#16213e; --hist-item-hover:#1e3354;
+      --hist-expr:#718096; --hist-result:#e2e8f0;
     }
     :root[data-theme="light"] {
       --bg:#f0f4f8; --calc-bg:#ffffff; --display-bg:#dbe4f0;
@@ -31,15 +34,72 @@
       --mode-bg:#fff; --mode-fg:#4a5568; --mode-border:#cbd5e0;
       --mode-active-bg:#e94560; --mode-active-fg:#fff;
       --shadow:rgba(0,0,0,0.12);
+      --hist-bg:#f7fafc; --hist-border:#cbd5e0; --hist-header:#4a5568;
+      --hist-item-bg:#ffffff; --hist-item-hover:#ebf8ff;
+      --hist-expr:#718096; --hist-result:#1a1a2e;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      display: flex; flex-direction: column; justify-content: center;
-      align-items: center; min-height: 100vh;
-      background: var(--bg); font-family: 'Segoe UI', sans-serif;
-      transition: background 0.3s; gap: 16px; padding: 24px 0;
+      display: flex; justify-content: center; align-items: flex-start;
+      min-height: 100vh; background: var(--bg);
+      font-family: 'Segoe UI', sans-serif;
+      transition: background 0.3s; padding: 24px;
+    }
+
+    /* ── App layout ── */
+    #app-layout {
+      display: flex; gap: 24px; align-items: flex-start;
+    }
+    #main-col {
+      display: flex; flex-direction: column; align-items: center; gap: 16px;
+    }
+
+    /* ── History sidebar ── */
+    #history-panel {
+      width: 230px; background: var(--hist-bg); border-radius: 14px;
+      border: 1px solid var(--hist-border); overflow: hidden;
+      box-shadow: 0 4px 16px var(--shadow);
+      transition: background 0.3s, border-color 0.3s;
+      margin-top: 8px;
+    }
+    .hist-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; border-bottom: 1px solid var(--hist-border);
+      font-size: 13px; font-weight: 600; color: var(--hist-header);
+      transition: border-color 0.3s, color 0.3s;
+    }
+    .hist-clear-btn {
+      background: transparent; border: 1px solid var(--hist-border);
+      border-radius: 6px; color: var(--hist-header); font-size: 11px;
+      cursor: pointer; padding: 2px 8px;
+      transition: background 0.2s, color 0.2s;
+      font-family: 'Segoe UI', sans-serif;
+    }
+    .hist-clear-btn:hover { background: var(--btn-clear-bg); color: var(--btn-clear-fg); }
+    #history-list {
+      max-height: 460px; overflow-y: auto; padding: 6px;
+    }
+    .hist-empty {
+      text-align: center; color: var(--hist-expr); font-size: 12px;
+      padding: 24px 10px; opacity: 0.6;
+    }
+    .hist-item {
+      padding: 8px 10px; border-radius: 8px; cursor: pointer;
+      margin-bottom: 4px; background: var(--hist-item-bg);
+      border: 1px solid var(--hist-border);
+      transition: background 0.15s, border-color 0.3s;
+    }
+    .hist-item:hover { background: var(--hist-item-hover); }
+    .hist-item:last-child { margin-bottom: 0; }
+    .hist-expr {
+      font-size: 11px; color: var(--hist-expr); word-break: break-all;
+      margin-bottom: 3px;
+    }
+    .hist-result {
+      font-size: 16px; font-weight: 600; color: var(--hist-result);
+      word-break: break-all;
     }
 
     /* ── Mode switcher ── */
@@ -246,6 +306,9 @@
   </style>
 </head>
 <body>
+
+  <div id="app-layout">
+  <div id="main-col">
 
   <!-- ── Placeholder test button ── -->
   <button class="placeholder-btn" disabled>⚙ Settings</button>
@@ -484,12 +547,26 @@
     <div class="ti84-hint">Press 2nd to toggle inverse functions</div>
   </div>
 
+  </div><!-- /main-col -->
+
+  <!-- ════════════ HISTORY SIDEBAR ════════════ -->
+  <aside id="history-panel">
+    <div class="hist-header">
+      <span>History</span>
+      <button class="hist-clear-btn" onclick="clearHistory()">Clear</button>
+    </div>
+    <div id="history-list"><div class="hist-empty">No calculations yet</div></div>
+  </aside>
+
+  </div><!-- /app-layout -->
+
   <script>
     // ══════════════ SHARED STATE ══════════════
     let mode    = "standard";
     let sExpr   = "";   // standard calc expression
     let tExpr   = "";   // ti-84 expression
     let is2nd   = false;
+    let calcHistory = [];
 
     // ══════════════ DISPLAY HELPERS ══════════════
     function pretty(e) {
@@ -502,6 +579,41 @@
     }
     function tUpdateDisplay() {
       document.getElementById("ti-expr").textContent  = pretty(tExpr);
+    }
+
+    // ══════════════ HISTORY ══════════════
+    function escHtml(s) {
+      return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    function addHistory(expr, result) {
+      calcHistory.unshift({ expr, result });
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("history-list");
+      if (!calcHistory.length) {
+        list.innerHTML = '<div class="hist-empty">No calculations yet</div>';
+        return;
+      }
+      list.innerHTML = calcHistory.map((h, i) =>
+        `<div class="hist-item" onclick="loadHistory(${i})">
+          <div class="hist-expr">${escHtml(pretty(h.expr))}</div>
+          <div class="hist-result">= ${escHtml(h.result)}</div>
+        </div>`
+      ).join("");
+    }
+
+    function loadHistory(i) {
+      const val = calcHistory[i].result;
+      if (mode === "standard") { sExpr = val; sUpdateDisplay(); }
+      else                     { tExpr = val; tUpdateDisplay(); }
+    }
+
+    function clearHistory() {
+      calcHistory = [];
+      renderHistory();
     }
 
     // ══════════════ STANDARD CALCULATOR ══════════════
@@ -520,8 +632,10 @@
     }
     async function sCalc() {
       if (!sExpr) return;
+      const orig = sExpr;
       const r = await calcFetch(sExpr);
       document.getElementById("s-result").textContent = r;
+      if (!r.startsWith("Error")) addHistory(orig, r);
       sExpr = r.startsWith("Error") ? "" : r;
       sUpdateDisplay();
     }
@@ -541,8 +655,10 @@
     }
     async function tCalc() {
       if (!tExpr) return;
+      const orig = tExpr;
       const r = await calcFetch(tExpr);
       document.getElementById("ti-result").textContent = r;
+      if (!r.startsWith("Error")) addHistory(orig, r);
       tExpr = r.startsWith("Error") ? "" : r;
       tUpdateDisplay();
     }
