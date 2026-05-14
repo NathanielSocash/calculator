@@ -233,6 +233,12 @@
     }
     .ti84-main-grid button { font-size: 11px; padding: 8px 3px; }
 
+    .placeholder-btn {
+      padding: 6px 16px; border-radius: 999px; border: 1px dashed var(--toggle-border);
+      background: transparent; color: var(--toggle-fg); font-size: 12px;
+      cursor: not-allowed; opacity: 0.5; font-family: 'Segoe UI', sans-serif;
+    }
+
     .ti84-hint {
       font-size: 10px; color: #777; text-align: center;
       font-family: monospace; letter-spacing: 0.5px;
@@ -240,6 +246,9 @@
   </style>
 </head>
 <body>
+
+  <!-- ── Placeholder test button ── -->
+  <button class="placeholder-btn" disabled>⚙ Settings</button>
 
   <!-- ── Mode switcher ── -->
   <div class="mode-switcher">
